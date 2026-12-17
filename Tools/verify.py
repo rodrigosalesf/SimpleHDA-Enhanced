@@ -156,7 +156,8 @@ if args.configuration:
     require(direct['pin_source_sha256'] == alc['pin_configurations_sha256'], 'Backends use different pin databases')
     require(direct['pin_entries'] == len({(p['CodecID'] & 0xffffffff, p['LayoutID']) for p in pins}), 'Incomplete direct pin database')
     direct_entry = direct['acer_pin_entry']
-    require(direct_entry[:2] == [CODEC, 58] and struct.pack('<II6H', *direct_entry) in vd_data
+    # Packed ALCConfigEntry stores pinConfigCount as UInt8.
+    require(direct_entry[:2] == [CODEC, 58] and struct.pack('<IIHB4H', *direct_entry) in vd_data
             and direct_entry[-1] == len(acer_pin['WakeConfigData']) // 4,
             'Missing compiled VoodooHDA ALC256 Layout 58 pin entry')
     require(not (bundle / 'Contents/PlugIns').exists(), 'Backends must be selected by the runtime loader')
