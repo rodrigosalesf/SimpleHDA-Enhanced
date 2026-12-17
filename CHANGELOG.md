@@ -1,3 +1,9 @@
+# SimpleHDA-Enhanced 1.0.3 RC2
+
+- Candidata para o chiado no fone após o wake. Acrescenta ao PinConfig do ALC256 Layout 58 o verbo EAPD do pino do fone (`0x21`) após o verbo existente do alto-falante (`0x14`).
+- Preserva ConfigData, WakeVerbReinit, layout, plataforma e IdleTimeout=5000. Os demais perfis e o kernel de base seguem a RC1.
+- A correção do chiado depende de teste físico no Acer após o repouso.
+
 # SimpleHDA-Enhanced 1.0.3 RC1
 
 - Base estável SimpleHDA v1.0.3 (d0f97f9), com a mesma versão de bundle e o identificador `cn.laobamac.SimpleHDA`.

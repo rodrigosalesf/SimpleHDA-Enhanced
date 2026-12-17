@@ -16,6 +16,9 @@ PINS = Path('PinConfigs.kext/Contents/Info.plist')
 LAYOUT = INFO.with_name('layout58.xml')
 PLATFORMS = INFO.with_name('Platforms58.xml')
 FILES = (INFO, PINS, LAYOUT, PLATFORMS)
+SPEAKER_WAKE = bytes.fromhex('01470c02')
+# SET_EAPD_BTLENABLE on the Layout 58 headphone pin (0x21).
+HEADPHONE_WAKE = bytes.fromhex('02170c02')
 
 
 def resource(path):
@@ -35,6 +38,22 @@ def require(condition, message):
         raise SystemExit(message)
 
 
+def headset_pin(entries):
+    matching = [item for item in entries if (item['CodecID'], item['LayoutID']) == (CODEC, 58)]
+    require(len(matching) == 1, 'Expected exactly one ALC256 Layout 58 PinConfig')
+    return matching[0]
+
+
+def apply_headphone_wake(path):
+    document = load(path)
+    entries = document['IOKitPersonalities']['as.vit9696.AppleALC']['HDAConfigDefault']
+    pin = headset_pin(entries)
+    require(pin['WakeConfigData'] == SPEAKER_WAKE and pin['WakeVerbReinit'] is True,
+            'Expected the unmodified RC4 wake sequence')
+    pin['WakeConfigData'] += HEADPHONE_WAKE
+    path.write_bytes(plistlib.dumps(document, sort_keys=False))
+
+
 def verify_overlay(resources):
     baseline = load(UPSTREAM / INFO)
     current = load(resources / INFO)
@@ -52,12 +71,11 @@ def verify_overlay(resources):
     original = pin_defaults(UPSTREAM / PINS)
     new = load(resources / PINS)
     entries = new['IOKitPersonalities']['as.vit9696.AppleALC']['HDAConfigDefault']
-    custom = [item for item in entries if (item['CodecID'], item['LayoutID']) == (CODEC, 58)]
-    require(len(original) == 663 and len(entries) == 664 and len(custom) == 1,
-            'Expected exactly one ALC256 Layout 58 PinConfig appended to the baseline')
-    pin = custom[0]
+    require(len(original) == 663 and len(entries) == 664,
+            'Expected exactly one PinConfig appended to the baseline')
+    pin = headset_pin(entries)
     require(pin['FuncGroup'] == 1 and bool(pin['ConfigData']) and len(pin['ConfigData']) % 4 == 0
-            and pin['WakeConfigData'] == bytes.fromhex('01470c02') and pin['WakeVerbReinit'] is True,
+            and pin['WakeConfigData'] == SPEAKER_WAKE + HEADPHONE_WAKE and pin['WakeVerbReinit'] is True,
             'Unexpected Layout 58 pin or wake verbs')
     entries.remove(pin)
     require(new == load(UPSTREAM / PINS), 'RC4 modified pre-existing PinConfigs')
@@ -81,6 +99,7 @@ def prepare():
             subprocess.run([sys.executable, str(REFERENCE / script), str(layout), *options], check=True)
         require(all((resources / path).read_bytes() == raw for path, raw in preserved.items()),
                 'RC3/RC4 unexpectedly modified RC2 files other than the layout')
+        apply_headphone_wake(resources / PINS)
         verify_overlay(resources)
         subprocess.run(['plutil', '-lint', *[str(resources / path) for path in FILES]], check=True)
         for path in FILES:
