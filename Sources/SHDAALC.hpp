@@ -10,6 +10,7 @@
 class KernelPatcher;
 class OSDictionary;
 class IORegistryEntry;
+class IOService;
 struct KextPatch;
 struct CodecModInfo;
 namespace shda {
@@ -22,5 +23,7 @@ bool compatibleALCPatch(const KextPatch &);
 void applyALCPatch(KernelPatcher &, const KextPatch &);
 bool validateALCLayout(IORegistryEntry *, const CodecModInfo *, uint32_t, uint32_t, uint32_t);
 void recordALCResource(IORegistryEntry *, bool, uint32_t);
+bool acerHeadphoneResetRequested();
+void refreshAcerHeadphoneJack(IOService *codec, uintptr_t executeVerb, bool waking);
 bool belongsToController(IORegistryEntry *, IORegistryEntry *);
 }

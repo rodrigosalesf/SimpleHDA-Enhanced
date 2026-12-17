@@ -193,6 +193,15 @@ code = replace(code, '\t\tif (suitable)\n\t\t\ti++;', '''        if (suitable) {
             i++;''')
 code = replace(code, '\t\t\t\t\tresult = kOSReturnSuccess;',
                '\t\t\t\t\tresult = kOSReturnSuccess;\n\t\t\t\t\tshda::recordALCResource(controllers[codecs[i]->controller]->detect, type == Resource::Layout, fi.layout);')
+code = replace(code, 'if (!enableHdaVerbs) {',
+               'if (!enableHdaVerbs && !shda::acerHeadphoneResetRequested()) {')
+power_start = code.index('IOReturn AlcEnabler::performPowerChange(')
+power_end = code.index('\n\treturn ret;\n}', power_start)
+code = code[:power_end] + '''
+    if (ret == kIOReturnSuccess && hdaCodec && to != ALCAudioDeviceSleep)
+        shda::refreshAcerHeadphoneJack(hdaCodec, callbackAlc->orgIOHDACodecDevice_executeVerb,
+                                       from == ALCAudioDeviceSleep);
+''' + code[power_end:]
 write(output / 'kern_alc.cpp', code)
 
 pins_source = resource(PINS)

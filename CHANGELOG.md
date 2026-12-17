@@ -1,3 +1,9 @@
+# SimpleHDA-Enhanced 1.0.3 RC4
+
+- Para o Acer 1025:1616 com ALC256 revisão 0x100002 e shdaid=58, reinicia a detecção do fone conectado na ativação inicial e no retorno do repouso.
+- Usa o pulso de detecção documentado pelo ALSA para ALC256. O IORegistry publica o estado e as leituras do coeficiente de detecção. A ausência de chiado precisa de validação analógica.
+- Mantém a configuração de idle da RC3 para isolar o efeito desta mudança.
+
 # SimpleHDA-Enhanced 1.0.3 RC3
 
 - Variante de diagnóstico de retomada que isola `IdleTimeout=5000`. Restaura o comportamento padrão de idle do AppleHDA ao omitir a chave, com a topologia e os PinConfigs da RC1.

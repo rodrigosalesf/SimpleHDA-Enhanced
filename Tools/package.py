@@ -19,7 +19,7 @@ dist = root / 'Dist'
 dist.mkdir(exist_ok=True)
 for configuration in ('Release', 'Debug'):
     subprocess.run(['python3', str(root / 'Tools/verify.py'), '--configuration', configuration], check=True)
-rc = f'{version}-RC3'
+rc = f'{version}-RC4'
 reports = {}
 archives = []
 package = root / 'Build' / f'SimpleHDA-HAL-{version}.pkg'

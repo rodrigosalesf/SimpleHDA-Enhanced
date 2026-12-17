@@ -98,6 +98,65 @@ bool validateALCLayout(IORegistryEntry *entry, const CodecModInfo *info, uint32_
 void recordALCResource(IORegistryEntry *entry, bool layout, uint32_t selected) {
     if (entry) entry->setProperty(layout ? "SimpleHDALayoutApplied" : "SimpleHDAPlatformApplied", selected, 32);
 }
+bool acerHeadphoneResetRequested() {
+    uint32_t layout;
+    return layoutOverride(layout) && layout == 58;
+}
+
+void refreshAcerHeadphoneJack(IOService *codec, uintptr_t executeVerb, bool waking) {
+    if (!codec || !executeVerb || !acerHeadphoneResetRequested()) return;
+    auto group = OSDynamicCast(IOService, codec->getParentEntry(gIOServicePlane));
+    uint32_t subsystem;
+    if (!readLayoutProperty(group, "IOHDACodecFunctionSubsystemID", subsystem) || subsystem != 0x10251616) return;
+
+    auto device = group->getParentEntry(gIOServicePlane);
+    while (device && !device->metaCast("IOHDACodecDevice")) device = device->getParentEntry(gIOServicePlane);
+    uint32_t codecId, revision;
+    if (!readLayoutProperty(device, "IOHDACodecVendorID", codecId) || codecId != 0x10ec0256 ||
+        !readLayoutProperty(device, "IOHDACodecRevisionID", revision) || revision != 0x100002) return;
+    if (!waking && codec->getProperty("SimpleHDAHeadphoneJackStatus")) return;
+
+    using ExecuteVerb = IOReturn (*)(void *, uint16_t, uint16_t, uint16_t, unsigned *, bool);
+    const auto run = reinterpret_cast<ExecuteVerb>(executeVerb);
+    const auto verb = [run, device](uint16_t node, uint16_t command, uint16_t data, unsigned &response) {
+        return run(device, node, command, data, &response, true) == kIOReturnSuccess;
+    };
+    unsigned sense, originalIndex, before, reset, after, response;
+    if (!verb(0x21, 0xf09, 0, sense)) return;
+    codec->setProperty("SimpleHDAHeadphonePinSense", sense, 32);
+    if (!(sense & 0x80000000)) {
+        codec->setProperty("SimpleHDAHeadphoneJackStatus", "unplugged");
+        return;
+    }
+
+    constexpr uint16_t processingNode = 0x20;
+    constexpr uint16_t setIndex = 0x500, getIndex = 0xd00;
+    constexpr uint16_t writeCoefficient = 0x400, readCoefficient = 0xc00;
+    constexpr uint16_t resetDetect = 0x8000;
+
+    if (!verb(processingNode, getIndex, 0, originalIndex)) return;
+    if (!verb(processingNode, setIndex, 0x46, response) ||
+        !verb(processingNode, readCoefficient, 0, before)) {
+        verb(processingNode, setIndex, originalIndex, response);
+        return;
+    }
+    codec->setProperty("SimpleHDAHeadphoneDetectBefore", before, 32);
+    // ALC256 uses the reset pulse in coefficient 0x1b. Preserve every other bit.
+    bool pulsed = false;
+    if (verb(processingNode, setIndex, 0x1b, response) &&
+        verb(processingNode, readCoefficient, 0, reset)) {
+        pulsed = verb(processingNode, writeCoefficient, reset | resetDetect, response);
+        const bool cleared = verb(processingNode, writeCoefficient, reset & ~resetDetect, response);
+        pulsed = pulsed && cleared;
+    }
+    if (verb(processingNode, setIndex, 0x46, response) &&
+        verb(processingNode, readCoefficient, 0, after)) {
+        codec->setProperty("SimpleHDAHeadphoneDetectAfter", after, 32);
+    }
+    const bool restoredIndex = verb(processingNode, setIndex, originalIndex, response);
+    codec->setProperty("SimpleHDAHeadphoneJackStatus", pulsed && restoredIndex ? "reset-sent" : "reset-error");
+}
+
 bool belongsToController(IORegistryEntry *entry, IORegistryEntry *controller) {
     if (!controller) return false;
     for (unsigned depth = 0; entry && depth < 64; ++depth, entry = entry->getParentEntry(gIOServicePlane))
