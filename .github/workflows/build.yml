@@ -1,86 +1,48 @@
-#
-#  build.yml
-#  SimpleHDA
-#
-#  Created by laobamac on 2026/8/25.
-#  Copyright © 2026 laobamac. All rights reserved.
-#
-name: Build and Publish
+# Based on laobamac's SimpleHDA build workflow.
+name: Build and verify SimpleHDA-Enhanced RC1
 on:
   push:
     branches: ['**']
   pull_request:
-  release:
-    types: [published]
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: Existing formal release tag to rebuild
-        required: true
-        type: string
 permissions:
   contents: read
 concurrency:
-  group: simplehda-${{ github.event_name == 'push' && 'pre' || github.event.release.tag_name || inputs.release_tag || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
 jobs:
   build:
-    if: github.event_name != 'release' || github.event.release.prerelease == false
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 30
-    outputs:
-      channel: ${{ steps.channel.outputs.value }}
-      source_sha: ${{ steps.channel.outputs.source_sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: ${{ inputs.release_tag || github.ref }}
-      - name: Choose channel
-        id: channel
-        env:
-          EVENT_NAME: ${{ github.event_name }}
+      - name: Show toolchain
         run: |
-          if [[ "$EVENT_NAME" == release || "$EVENT_NAME" == workflow_dispatch ]]; then
-            echo 'value=rel' >> "$GITHUB_OUTPUT"
-          else
-            echo 'value=pre' >> "$GITHUB_OUTPUT"
-          fi
-          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Check formal version
-        if: steps.channel.outputs.value == 'rel'
-        env:
-          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+          xcodebuild -version
+          xcrun --show-sdk-version
+      - name: Build and verify Debug and Release
+        run: zsh Tools/build.zsh Debug Release
+      - name: Package verified binaries
         run: |
-          python3 - <<'PY'
-          import os, plistlib
-          from pathlib import Path
-          version = plistlib.loads(Path('Info.plist').read_bytes())['CFBundleVersion']
-          if os.environ['RELEASE_TAG'] not in (version, f'v{version}'):
-              raise SystemExit('Release tag must match Info.plist')
-          PY
-      - name: Prepare dependencies before Xcode planning
-        run: zsh Tools/prepare.zsh
-      - name: Build directly from Xcode project
-        run: |
-          mkdir -p Build
-          if ! xcodebuild -project SimpleHDA.xcodeproj -scheme SimpleHDA -configuration Debug -derivedDataPath Build/DerivedData build > Build/xcode-Debug.log 2>&1; then
-            tail -n 100 Build/xcode-Debug.log
-            exit 1
-          fi
-          python3 Tools/verify.py --configuration Debug
-      - name: Build Release and HAL installer
-        run: zsh Tools/build.zsh Release
-      - name: Package
-        env:
-          CHANNEL: ${{ steps.channel.outputs.value }}
-        run: python3 Tools/package.py --channel "$CHANNEL"
-      - name: Upload packages
+          python3 Tools/package.py
+          cp CHANGELOG.md INSTALL.md TEST-RESULTS.md Dist/
+          cd Dist
+          shasum -a 256 -c SHA256.txt
+          for archive in *.zip; do unzip -tq "$archive"; done
+      - name: Upload packages and verification
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: SimpleHDA
-          path: Dist/SimpleHDA-Tahoe-v*-*.zip
+          name: SimpleHDA-Enhanced-1.0.3-RC1
+          path: |
+            Dist/SimpleHDA-Enhanced-1.0.3-RC1-*.zip
+            Dist/Verification.json
+            Dist/SHA256.txt
+            Dist/CHANGELOG.md
+            Dist/INSTALL.md
+            Dist/TEST-RESULTS.md
           if-no-files-found: error
       - name: Upload build logs on failure
         if: failure()
@@ -89,39 +51,3 @@ jobs:
           name: build-logs
           path: Build/xcode-*.log
           if-no-files-found: ignore
-  publish:
-    needs: build
-    if: github.event_name == 'push' || github.event_name == 'release' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-          ref: ${{ needs.build.outputs.source_sha }}
-      - name: Download packages
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: SimpleHDA
-          path: Dist
-      - name: Read existing formal release
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq '{release: .}' > "$RUNNER_TEMP/simplehda-release-event.json"
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CHANNEL: ${{ needs.build.outputs.channel }}
-          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
-        run: |
-          export GITHUB_SHA="$SOURCE_SHA"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            export GITHUB_EVENT_PATH="$RUNNER_TEMP/simplehda-release-event.json"
-          fi
-          python3 Tools/publish.py --channel "$CHANNEL"

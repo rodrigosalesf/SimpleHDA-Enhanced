@@ -15,6 +15,8 @@ import struct
 import subprocess
 import zlib
 
+from layout58 import CODEC, LAYOUT, OVERLAY, PINS, PLATFORMS, pin_defaults, resource, verify_overlay
+
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument('--source', action='store_true')
@@ -118,7 +120,22 @@ if args.configuration:
     alc = json.loads((build / 'ALCManifest.json').read_text())
     versions = json.loads((root / 'VendorVersions.json').read_text())
     require(alc['commit'] == versions['AppleALC']['commit'] and alc['payload_kernel'] == 24, 'Incorrect AppleALC profile')
-    require(len(alc['codecs']) == 110 and alc['pin_configurations'] == 663, 'Incomplete AppleALC configuration database')
+    require(len(alc['codecs']) == 110 and alc['pin_configurations'] == 664, 'Incomplete AppleALC configuration database')
+    require(len(alc['resources']) == 1408, 'Expected 1406 upstream mappings plus two RC4 mappings')
+    require({'directory': 'ALC256', 'codec': CODEC & 0xffff, 'vendor': 'Realtek'} in alc['codecs'],
+            'Missing ALC256 profile')
+    verify_overlay(OVERLAY)
+    rc4_resources = {}
+    for source, kind in ((LAYOUT, 'Layouts'), (PLATFORMS, 'Platforms')):
+        name = source.name + '.zlib'
+        matches = [item for item in alc['resources'] if item['codec'] == 'ALC256'
+                   and item['kind'] == kind and item['layout'] == 58]
+        require(len(matches) == 1 and matches[0]['name'] == name
+                and matches[0]['min_kernel'] == matches[0]['max_kernel'] == 0,
+                f'Missing generated RC4 {kind} mapping')
+        rc4_resources[name] = matches[0]['sha256']
+        packed = (root / 'Generated/ALC/Resources/ALC256' / name).read_bytes()
+        require(zlib.decompress(packed) == resource(source).read_bytes(), f'RC4 resource differs: {name}')
     checked_resources = set()
     for item in alc['resources']:
         key = (item['codec'], item['name'])
@@ -129,7 +146,10 @@ if args.configuration:
         xml = zlib.decompress(packed)
         plistlib.loads(b'<?xml version="1.0"?><plist version="1.0">' + xml + b'</plist>')
         require(packed in data, f'Missing compiled ALC resource: {key}')
-    pins = plistlib.loads((root / 'Vendor/AppleALC/Resources/PinConfigs.kext/Contents/Info.plist').read_bytes())['IOKitPersonalities']['as.vit9696.AppleALC']['HDAConfigDefault']
+    pin_source = resource(PINS)
+    pins = pin_defaults(pin_source)
+    require(alc['pin_configurations_sha256'] == hashlib.sha256(pin_source.read_bytes()).hexdigest(),
+            'AppleALC pin database differs from RC4 overlay')
     require(plistlib.dumps({'HDAConfigDefault': pins}, fmt=plistlib.FMT_XML) in data, 'Missing resident ALC pin configurations')
     direct = json.loads((build / 'VoodooManifest.json').read_text())
     require(direct['commit'] == versions['VoodooHDA']['commit'], 'Incorrect VoodooHDA revision')
@@ -143,6 +163,9 @@ if args.configuration:
               'resource_files': len(checked_resources), 'resource_mappings': len(alc['resources']),
               'pin_configurations': len(pins), 'direct_pin_entries': direct['pin_entries'],
               'patch_profile': alc['patch_profile'], 'hardware_audio_verified': False,
+              'acer_layout': {'codec_id': f'0x{CODEC:08X}', 'layout_id': 58,
+                              'idle_timeout': 5000, 'resource_sha256': rc4_resources,
+                              'pin_database_sha256': alc['pin_configurations_sha256']},
               'source_revisions': versions,
               'binary_sha256': hashlib.sha256(data).hexdigest()}
     (build / 'Verification.json').write_text(json.dumps(report, sort_keys=True, indent=2) + '\n')

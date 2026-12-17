@@ -1,0 +1,71 @@
+name: Build AppleALC Layout 58 RC4 final candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [layout58-rc4-final]
+    paths:
+      - '.github/workflows/build-rc4.yml'
+      - 'scripts/rc3.py'
+      - 'scripts/rc4.py'
+      - 'ALC256-Acer-Layout58-RC2.patch'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and validate
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          work="$RUNNER_TEMP/acer-rc4"
+          mkdir -p "$work" "$GITHUB_WORKSPACE/dist"
+          fetch_repo() {
+            git init "$2"
+            git -C "$2" fetch --depth 1 "$1" "$3"
+            git -C "$2" checkout --detach FETCH_HEAD
+          }
+          fetch_repo https://github.com/acidanthera/AppleALC.git "$work/AppleALC" ff01db21749271916d44605503499ceaa61d94b2
+          fetch_repo https://github.com/acidanthera/MacKernelSDK.git "$work/MacKernelSDK" 3f750085caa17ec3a7880f11c11bf4f48cd6a164
+          fetch_repo https://github.com/acidanthera/Lilu.git "$work/Lilu" 05001c3997eb2d7f342ebf006068702732710e37
+          cd "$work/AppleALC"
+          git apply --check "$GITHUB_WORKSPACE/ALC256-Acer-Layout58-RC2.patch"
+          git apply "$GITHUB_WORKSPACE/ALC256-Acer-Layout58-RC2.patch"
+          git diff --check
+          layout=Resources/ALC256/layout58.xml
+          shasum -a 256 Resources/ALC256/Platforms58.xml Resources/PinConfigs.kext/Contents/Info.plist > "$work/preserved.sha"
+          if python3 "$GITHUB_WORKSPACE/scripts/rc3.py" "$layout" --check; then
+            echo "Expected RC2 to retain the inherited input DSP"; exit 1
+          fi
+          python3 "$GITHUB_WORKSPACE/scripts/rc3.py" "$layout"
+          python3 "$GITHUB_WORKSPACE/scripts/rc3.py" "$layout" --check
+          python3 "$GITHUB_WORKSPACE/scripts/rc4.py" "$layout" --references
+          if python3 "$GITHUB_WORKSPACE/scripts/rc4.py" "$layout" --check; then
+            echo "Expected RC3 to lack IdleTimeout"; exit 1
+          fi
+          python3 "$GITHUB_WORKSPACE/scripts/rc4.py" "$layout"
+          python3 "$GITHUB_WORKSPACE/scripts/rc4.py" "$layout" --check
+          python3 "$GITHUB_WORKSPACE/scripts/rc3.py" "$layout" --check
+          shasum -a 256 -c "$work/preserved.sha"
+          plutil -lint Resources/ALC256/Info.plist Resources/ALC256/layout58.xml Resources/ALC256/Platforms58.xml Resources/PinConfigs.kext/Contents/Info.plist
+          ditto "$work/MacKernelSDK" "$work/Lilu/MacKernelSDK"
+          ditto "$work/MacKernelSDK" "$work/AppleALC/MacKernelSDK"
+          cd "$work/Lilu"
+          xcodebuild -jobs 2 -project Lilu.xcodeproj -configuration Debug -arch x86_64 SYMROOT="$work/Lilu/build" build
+          ditto "$work/Lilu/build/Debug/Lilu.kext" "$work/AppleALC/Lilu.kext"
+          cd "$work/AppleALC"
+          xcodebuild -jobs 2 -project AppleALC.xcodeproj -configuration Release -arch x86_64 SYMROOT="$work/AppleALC/build" build
+          kext="$work/AppleALC/build/Release/AppleALC.kext"
+          plutil -lint "$kext/Contents/Info.plist"
+          xcrun lipo "$kext/Contents/MacOS/AppleALC" -verify_arch x86_64
+          cd "$GITHUB_WORKSPACE/dist"
+          ditto -c -k --keepParent "$kext" AppleALC-Layout58-RC4.zip
+          shasum -a 256 AppleALC-Layout58-RC4.zip > SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AppleALC-Layout58-RC4
+          path: dist/
+          if-no-files-found: error

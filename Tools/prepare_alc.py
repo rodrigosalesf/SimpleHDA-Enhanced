@@ -15,6 +15,8 @@ import struct
 import subprocess
 import zlib
 
+from layout58 import PINS, pin_defaults, resource
+
 root = Path(__file__).resolve().parents[1]
 vendor = root / 'Vendor/AppleALC'
 output = root / 'Generated/ALC'
@@ -87,7 +89,7 @@ for item in controllers:
     item['Patches'] = profile_patches(item['Name'], item.get('Patches', []))
 write(output / 'Resources/Controllers.plist', plistlib.dumps(controllers))
 for source in sorted((vendor / 'Resources').glob('*/Info.plist')):
-    info = plistlib.loads(source.read_bytes())
+    info = plistlib.loads(resource(source.relative_to(vendor / 'Resources')).read_bytes())
     if 'CodecID' not in info:
         continue
     info['Patches'] = profile_patches(source.parent.name, info.get('Patches', []))
@@ -98,7 +100,7 @@ for source in sorted((vendor / 'Resources').glob('*/Info.plist')):
             name = item['Path']
             if Path(name).name != name or not name.endswith('.xml.zlib'):
                 raise SystemExit(f'Invalid ALC resource path: {name}')
-            xml = source.parent / name.removesuffix('.zlib')
+            xml = resource(Path(source.parent.name) / name.removesuffix('.zlib'))
             raw = xml.read_bytes()
             if raw.lstrip().startswith(b'<?xml'):
                 raw = plistlib.dumps(plistlib.loads(raw), fmt=plistlib.FMT_XML).split(b'<plist version="1.0">\n', 1)[1].rsplit(b'</plist>', 1)[0]
@@ -193,8 +195,8 @@ code = replace(code, '\t\t\t\t\tresult = kOSReturnSuccess;',
                '\t\t\t\t\tresult = kOSReturnSuccess;\n\t\t\t\t\tshda::recordALCResource(controllers[codecs[i]->controller]->detect, type == Resource::Layout, fi.layout);')
 write(output / 'kern_alc.cpp', code)
 
-pins_source = vendor / 'Resources/PinConfigs.kext/Contents/Info.plist'
-pins = plistlib.loads(pins_source.read_bytes())['IOKitPersonalities']['as.vit9696.AppleALC']['HDAConfigDefault']
+pins_source = resource(PINS)
+pins = pin_defaults(pins_source)
 pin_xml = plistlib.dumps({'HDAConfigDefault': pins}, fmt=plistlib.FMT_XML).decode()
 write(output / 'PinConfigs.cpp', header('PinConfigs.cpp') + '#include "SHDAALC.hpp"\nnamespace shda {\nconst char alcPinConfiguration[] = R"shda(' + pin_xml + ')shda";\n}\n')
 manifest['pin_configurations'] = len(pins)

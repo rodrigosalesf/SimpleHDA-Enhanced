@@ -14,6 +14,8 @@ import plistlib
 import re
 import subprocess
 
+from layout58 import PINS, pin_defaults as read_pin_defaults, resource
+
 root = Path(__file__).resolve().parents[1]
 vendor = root / 'Vendor/VoodooHDA/tranc'
 output = root / 'Generated/Voodoo'
@@ -125,8 +127,8 @@ void VoodooHDADevice::freeDmaMemory(DmaMemory *memory)
         text = '#include "SHDAVoodooLog.hpp"\n' + text
     write(output / source.name, text)
 
-pin_source = root / 'Vendor/AppleALC/Resources/PinConfigs.kext/Contents/Info.plist'
-pin_defaults = plistlib.loads(pin_source.read_bytes())['IOKitPersonalities']['as.vit9696.AppleALC']['HDAConfigDefault']
+pin_source = resource(PINS)
+pin_defaults = read_pin_defaults(pin_source)
 pin_values, extra_verbs, wake_verbs, pin_entries = [], [], [], []
 unique = {}
 def verbs(data):
