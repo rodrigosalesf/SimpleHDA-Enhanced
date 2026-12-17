@@ -134,6 +134,26 @@ void refreshAcerHeadphoneJack(IOService *codec, uintptr_t executeVerb, bool waki
     constexpr unsigned resetDetect = 0x8000;
 
     if (!verb(processingNode, getIndex, 0, originalIndex)) return;
+
+    // ALC256 coefficient 0x36 can mix pin 0x1a into both analog outputs.
+    // Bit 14 disables the headphone feed; clearing bit 13 disables the speaker feed.
+    constexpr unsigned headphoneLoopbackDisable = 0x4000;
+    constexpr unsigned speakerLoopbackEnable = 0x2000;
+    unsigned loopback;
+    if (verb(processingNode, setIndex, 0x36, response) &&
+        verb(processingNode, readCoefficient, 0, loopback)) {
+        codec->setProperty("SimpleHDAAnalogLoopbackBefore", loopback, 32);
+        const auto updated = (loopback | headphoneLoopbackDisable) & ~speakerLoopbackEnable;
+        if (updated != loopback) {
+            verb(processingNode, writeCoefficient, static_cast<uint16_t>(updated), response);
+        }
+        if (verb(processingNode, readCoefficient, 0, loopback)) {
+            codec->setProperty("SimpleHDAAnalogLoopbackAfter", loopback, 32);
+            const auto outputMask = headphoneLoopbackDisable | speakerLoopbackEnable;
+            codec->setProperty("SimpleHDAAnalogLoopbackDisabled",
+                               (loopback & outputMask) == headphoneLoopbackDisable);
+        }
+    }
     if (!verb(processingNode, setIndex, 0x46, response) ||
         !verb(processingNode, readCoefficient, 0, before)) {
         verb(processingNode, setIndex, static_cast<uint16_t>(originalIndex), response);
