@@ -134,42 +134,47 @@ void refreshAcerHeadphoneJack(IOService *codec, uintptr_t executeVerb, bool waki
     constexpr unsigned resetDetect = 0x8000;
 
     if (!verb(processingNode, getIndex, 0, originalIndex)) return;
+    // Select again on every access: coefficient operations can advance the index.
+    const auto read = [&](uint16_t index, unsigned &value) {
+        return verb(processingNode, setIndex, index, response) &&
+               verb(processingNode, readCoefficient, 0, value);
+    };
+    const auto write = [&](uint16_t index, uint16_t value) {
+        return verb(processingNode, setIndex, index, response) &&
+               verb(processingNode, writeCoefficient, value, response);
+    };
 
     // ALC256 coefficient 0x36 can mix pin 0x1a into both analog outputs.
     // Bit 14 disables the headphone feed; clearing bit 13 disables the speaker feed.
     constexpr unsigned headphoneLoopbackDisable = 0x4000;
     constexpr unsigned speakerLoopbackEnable = 0x2000;
     unsigned loopback;
-    if (verb(processingNode, setIndex, 0x36, response) &&
-        verb(processingNode, readCoefficient, 0, loopback)) {
+    if (read(0x36, loopback)) {
         codec->setProperty("SimpleHDAAnalogLoopbackBefore", loopback, 32);
         const auto updated = (loopback | headphoneLoopbackDisable) & ~speakerLoopbackEnable;
         if (updated != loopback) {
-            verb(processingNode, writeCoefficient, static_cast<uint16_t>(updated), response);
+            write(0x36, static_cast<uint16_t>(updated));
         }
-        if (verb(processingNode, readCoefficient, 0, loopback)) {
+        if (read(0x36, loopback)) {
             codec->setProperty("SimpleHDAAnalogLoopbackAfter", loopback, 32);
             const auto outputMask = headphoneLoopbackDisable | speakerLoopbackEnable;
             codec->setProperty("SimpleHDAAnalogLoopbackDisabled",
                                (loopback & outputMask) == headphoneLoopbackDisable);
         }
     }
-    if (!verb(processingNode, setIndex, 0x46, response) ||
-        !verb(processingNode, readCoefficient, 0, before)) {
+    if (!read(0x46, before)) {
         verb(processingNode, setIndex, static_cast<uint16_t>(originalIndex), response);
         return;
     }
     codec->setProperty("SimpleHDAHeadphoneDetectBefore", before, 32);
     // ALC256 uses the reset pulse in coefficient 0x1b. Preserve every other bit.
     bool pulsed = false;
-    if (verb(processingNode, setIndex, 0x1b, response) &&
-        verb(processingNode, readCoefficient, 0, reset)) {
-        pulsed = verb(processingNode, writeCoefficient, static_cast<uint16_t>(reset | resetDetect), response);
-        const bool cleared = verb(processingNode, writeCoefficient, static_cast<uint16_t>(reset & ~resetDetect), response);
+    if (read(0x1b, reset)) {
+        pulsed = write(0x1b, static_cast<uint16_t>(reset | resetDetect));
+        const bool cleared = write(0x1b, static_cast<uint16_t>(reset & ~resetDetect));
         pulsed = pulsed && cleared;
     }
-    if (verb(processingNode, setIndex, 0x46, response) &&
-        verb(processingNode, readCoefficient, 0, after)) {
+    if (read(0x46, after)) {
         codec->setProperty("SimpleHDAHeadphoneDetectAfter", after, 32);
     }
     const bool restoredIndex = verb(processingNode, setIndex, static_cast<uint16_t>(originalIndex), response);

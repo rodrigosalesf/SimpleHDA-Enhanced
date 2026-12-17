@@ -1,6 +1,6 @@
 # SimpleHDA-Enhanced 1.0.3 RC5
 
-- Desativa os dois retornos analógicos do pino 0x1a para o fone e os alto-falantes pelo coeficiente 0x36, preservando os demais bits e a rota do microfone no pino 0x19. O IORegistry mostra o valor antes e depois.
+- Desativa os dois retornos analógicos do pino 0x1a para o fone e os alto-falantes pelo coeficiente 0x36, preservando os demais bits e a rota do microfone no pino 0x19. O IORegistry mostra o valor antes e depois. Cada acesso seleciona novamente o índice do coeficiente.
 
 - Envia o pulso de detecção na primeira ativação e no wake mesmo se a leitura inicial do pino 0x21 estiver desatualizada. Registra a leitura antes e depois.
 - A RC4 demonstrou a divergência entre o estado inicial do pino e a saída de fones publicada pelo CoreAudio neste Acer.
