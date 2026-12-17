@@ -1,3 +1,8 @@
+# SimpleHDA-Enhanced 1.0.3 RC3
+
+- Variante de diagnóstico de retomada que isola `IdleTimeout=5000`. Restaura o comportamento padrão de idle do AppleHDA ao omitir a chave, com a topologia e os PinConfigs da RC1.
+- A RC2 confirmou que acrescentar EAPD do fone sozinho não eliminou o chiado no Acer. Esta variante requer teste físico após o repouso.
+
 # SimpleHDA-Enhanced 1.0.3 RC1
 
 - Base estável SimpleHDA v1.0.3 (d0f97f9), com a mesma versão de bundle e o identificador `cn.laobamac.SimpleHDA`.

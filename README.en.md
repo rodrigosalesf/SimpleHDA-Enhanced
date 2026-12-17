@@ -11,9 +11,9 @@
 
 **HDA audio for macOS Tahoe and later**
 
-![Version](https://img.shields.io/badge/version-1.0.3--RC1-2563eb)
+![Version](https://img.shields.io/badge/version-1.0.3--RC3-2563eb)
 
-> **SimpleHDA-Enhanced 1.0.3 RC1** · Acer Aspire 5 A515-57 · [Instalação](INSTALL.md) · [Validação](TEST-RESULTS.md) · [Layout 58 RC4](Layout58/README.md)
+> **SimpleHDA-Enhanced 1.0.3 RC3** · Acer Aspire 5 A515-57 · [Instalação](INSTALL.md) · [Validação](TEST-RESULTS.md) · [Layout 58 RC4](Layout58/README.md)
 ![macOS](https://img.shields.io/badge/macOS-26%20%7C%2027-111827)
 ![Architecture](https://img.shields.io/badge/arch-x86__64-6b7280)
 ![OpenCore](https://img.shields.io/badge/boot-OpenCore-16a34a)

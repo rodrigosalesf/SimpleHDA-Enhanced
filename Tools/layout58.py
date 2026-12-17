@@ -79,6 +79,12 @@ def prepare():
         for script, options in (('rc3.py', ()), ('rc4.py', ('--references',)),
                                 ('rc4.py', ()), ('rc4.py', ('--check',)), ('rc3.py', ('--check',))):
             subprocess.run([sys.executable, str(REFERENCE / script), str(layout), *options], check=True)
+        # The RC4 replay above verifies provenance. For this A/B test, revert
+        # its only semantic change and retain the RC3 topology and PinConfig.
+        raw = layout.read_bytes()
+        timeout = b'\t\t\t<key>IdleTimeout</key>\n\t\t\t<integer>5000</integer>\n'
+        require(raw.count(timeout) == 1, 'Expected exactly one RC4 IdleTimeout')
+        layout.write_bytes(raw.replace(timeout, b'', 1))
         require(all((resources / path).read_bytes() == raw for path, raw in preserved.items()),
                 'RC3/RC4 unexpectedly modified RC2 files other than the layout')
         verify_overlay(resources)

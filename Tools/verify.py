@@ -169,7 +169,7 @@ if args.configuration:
               'pin_configurations': len(pins), 'direct_pin_entries': direct['pin_entries'],
               'patch_profile': alc['patch_profile'], 'hardware_audio_verified': False,
               'acer_layout': {'codec_id': f'0x{CODEC:08X}', 'layout_id': 58,
-                              'idle_timeout': 5000, 'resource_sha256': rc4_resources,
+                              'idle_timeout': None, 'resource_sha256': rc4_resources,
                               'pin_database_sha256': alc['pin_configurations_sha256']},
               'source_revisions': versions,
               'binary_sha256': hashlib.sha256(data).hexdigest()}
