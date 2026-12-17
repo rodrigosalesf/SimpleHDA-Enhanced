@@ -202,6 +202,19 @@ code = code[:power_end] + '''
         shda::refreshAcerHeadphoneJack(hdaCodec, callbackAlc->orgIOHDACodecDevice_executeVerb,
                                        from == ALCAudioDeviceSleep);
 ''' + code[power_end:]
+code = replace(code,
+    'return FunctionCast(IOHDACodecDevice_executeVerb, callbackAlc->orgIOHDACodecDevice_executeVerb)(hdaCodecDevice, nid, verb, param, output, waitForSuccess);',
+    '''auto result = FunctionCast(IOHDACodecDevice_executeVerb, callbackAlc->orgIOHDACodecDevice_executeVerb)(hdaCodecDevice, nid, verb, param, output, waitForSuccess);
+    if (result == kIOReturnSuccess && (nid == 0x21 || nid == 0x14)) {
+        auto device = static_cast<IOService *>(hdaCodecDevice);
+        if (device && device->getProperty("SimpleHDAAcerLayout58Codec")) {
+            if (nid == 0x21 && verb == 0xf09 && output)
+                device->setProperty("SimpleHDAHeadphoneLivePinSense", *output, 32);
+            if (verb == 0x707)
+                device->setProperty(nid == 0x21 ? "SimpleHDAHeadphonePinControl" : "SimpleHDASpeakerPinControl", param, 32);
+        }
+    }
+    return result;''')
 write(output / 'kern_alc.cpp', code)
 
 pins_source = resource(PINS)

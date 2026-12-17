@@ -1,3 +1,8 @@
+# SimpleHDA-Enhanced 1.0.3 RC6
+
+- Confere o retorno analógico também durante a ativação de áudio, corrigindo exclusivamente os dois bits de retorno se tiverem sido reativados.
+- Registra as consultas de presença do P2 e a programação de controle dos pinos do fone e dos alto-falantes pelo AppleHDA. Mantém os verbos, as rotas e o HAL da RC5.
+
 # SimpleHDA-Enhanced 1.0.3 RC5
 
 - Desativa os dois retornos analógicos do pino 0x1a para o fone e os alto-falantes pelo coeficiente 0x36, preservando os demais bits e a rota do microfone no pino 0x19. O IORegistry mostra o valor antes e depois. Cada acesso seleciona novamente o índice do coeficiente.

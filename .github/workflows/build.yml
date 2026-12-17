@@ -1,5 +1,5 @@
 # Based on laobamac's SimpleHDA build workflow.
-name: Build and verify SimpleHDA-Enhanced RC5
+name: Build and verify SimpleHDA-Enhanced RC6
 on:
   push:
     branches: ['**']
@@ -35,9 +35,9 @@ jobs:
       - name: Upload packages and verification
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: SimpleHDA-Enhanced-1.0.3-RC5
+          name: SimpleHDA-Enhanced-1.0.3-RC6
           path: |
-            Dist/SimpleHDA-Enhanced-1.0.3-RC5-*.zip
+            Dist/SimpleHDA-Enhanced-1.0.3-RC6-*.zip
             Dist/Verification.json
             Dist/SHA256.txt
             Dist/CHANGELOG.md

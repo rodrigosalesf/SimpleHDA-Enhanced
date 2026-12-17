@@ -115,7 +115,9 @@ void refreshAcerHeadphoneJack(IOService *codec, uintptr_t executeVerb, bool waki
     if (!readLayoutProperty(device, "IOHDACodecVendorID", codecId) || codecId != 0x10ec0256 ||
         !readLayoutProperty(device, "IOHDACodecRevisionID", revision) || revision != 0x100002) return;
     auto status = OSDynamicCast(OSString, codec->getProperty("SimpleHDAHeadphoneJackStatus"));
-    if (!waking && status && status->isEqualTo("reset-sent")) return;
+    const bool resetJack = waking || !status || !status->isEqualTo("reset-sent");
+    if (!device->getProperty("SimpleHDAAcerLayout58Codec"))
+        device->setProperty("SimpleHDAAcerLayout58Codec", true);
 
     using ExecuteVerb = IOReturn (*)(void *, uint16_t, uint16_t, uint16_t, unsigned *, bool);
     const auto run = reinterpret_cast<ExecuteVerb>(executeVerb);
@@ -161,6 +163,12 @@ void refreshAcerHeadphoneJack(IOService *codec, uintptr_t executeVerb, bool waki
             codec->setProperty("SimpleHDAAnalogLoopbackDisabled",
                                (loopback & outputMask) == headphoneLoopbackDisable);
         }
+    }
+    if (!resetJack) {
+        verb(processingNode, setIndex, static_cast<uint16_t>(originalIndex), response);
+        if (verb(0x21, 0xf09, 0, sense))
+            codec->setProperty("SimpleHDAHeadphonePinSenseAfter", sense, 32);
+        return;
     }
     if (!read(0x46, before)) {
         verb(processingNode, setIndex, static_cast<uint16_t>(originalIndex), response);
