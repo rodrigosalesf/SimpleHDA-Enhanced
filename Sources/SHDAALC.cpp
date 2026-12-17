@@ -130,8 +130,9 @@ void refreshAcerHeadphoneJack(IOService *codec, uintptr_t executeVerb, bool waki
     }
 
     constexpr uint16_t processingNode = 0x20;
-    constexpr uint16_t setIndex = 0x500, getIndex = 0xd00;
-    constexpr uint16_t writeCoefficient = 0x400, readCoefficient = 0xc00;
+    // IOHDACodecDevice takes 4-bit verbs unshifted when the payload is 16-bit.
+    constexpr uint16_t setIndex = 0x5, getIndex = 0xd;
+    constexpr uint16_t writeCoefficient = 0x4, readCoefficient = 0xc;
     constexpr uint16_t resetDetect = 0x8000;
 
     if (!verb(processingNode, getIndex, 0, originalIndex)) return;
