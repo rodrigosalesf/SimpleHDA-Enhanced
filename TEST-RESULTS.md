@@ -1,4 +1,4 @@
-# Validação da SimpleHDA-Enhanced 1.0.3 RC4
+# Validação da SimpleHDA-Enhanced 1.0.3 RC5
 
 ## Verificação automatizada
 
@@ -6,7 +6,7 @@ Consulte a conclusão do workflow e o `Verification.json` da execução correspo
 
 ## Roteiro no Acer
 
-Status físico desta RC4: pendente. A RC2 acrescentou EAPD do fone, mas o chiado persistiu. A RC3 omitiu o timeout e passou no ciclo automatizado de reprodução e retomada, sem medição analógica. A RC4 testa a reinicialização da detecção do fone no ALC256. Teste com a EFI USB no Tahoe 25G342. Anote a variante da build e as versões do OpenCore, Lilu, TGLDmic e WhateverXe.
+Status físico desta RC5: pendente. No boot da RC4, o pino 0x21 indicou ausência com o fone selecionado pelo CoreAudio, bloqueando o pulso. A RC2 acrescentou EAPD do fone, mas o chiado persistiu. A RC3 omitiu o timeout e passou no ciclo automatizado de reprodução e retomada, sem medição analógica. A RC4 testa a reinicialização da detecção do fone no ALC256. Teste com a EFI USB no Tahoe 25G342. Anote a variante da build e as versões do OpenCore, Lilu, TGLDmic e WhateverXe.
 
 1. Após o boot, confira `SimpleHDAALCProvider=embedded`, `SimpleHDABackend=native`, layout 58 por `shdaid`, `SimpleHDALayoutApplied=58`, `SimpleHDAPlatformApplied=58` e `SimpleHDAControllerStarted`. Registre `SimpleHDAState` e `SimpleHDADetail`, além de confirmar a ausência de AppleALC externa carregada.
 2. Reproduza áudio nos alto-falantes internos, percorra o controle de volume e deixe tocar por pelo menos 30 minutos. Registre chiados, cortes e desequilíbrio.

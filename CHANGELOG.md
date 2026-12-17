@@ -1,3 +1,8 @@
+# SimpleHDA-Enhanced 1.0.3 RC5
+
+- Envia o pulso de detecção na primeira ativação e no wake mesmo se a leitura inicial do pino 0x21 estiver desatualizada. Registra a leitura antes e depois.
+- A RC4 demonstrou a divergência entre o estado inicial do pino e a saída de fones publicada pelo CoreAudio neste Acer.
+
 # SimpleHDA-Enhanced 1.0.3 RC4
 
 - Para o Acer 1025:1616 com ALC256 revisão 0x100002 e shdaid=58, reinicia a detecção do fone conectado na ativação inicial e no retorno do repouso.

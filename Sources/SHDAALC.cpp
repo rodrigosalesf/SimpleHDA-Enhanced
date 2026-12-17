@@ -114,7 +114,8 @@ void refreshAcerHeadphoneJack(IOService *codec, uintptr_t executeVerb, bool waki
     uint32_t codecId, revision;
     if (!readLayoutProperty(device, "IOHDACodecVendorID", codecId) || codecId != 0x10ec0256 ||
         !readLayoutProperty(device, "IOHDACodecRevisionID", revision) || revision != 0x100002) return;
-    if (!waking && codec->getProperty("SimpleHDAHeadphoneJackStatus")) return;
+    auto status = OSDynamicCast(OSString, codec->getProperty("SimpleHDAHeadphoneJackStatus"));
+    if (!waking && status && status->isEqualTo("reset-sent")) return;
 
     using ExecuteVerb = IOReturn (*)(void *, uint16_t, uint16_t, uint16_t, unsigned *, bool);
     const auto run = reinterpret_cast<ExecuteVerb>(executeVerb);
@@ -122,23 +123,20 @@ void refreshAcerHeadphoneJack(IOService *codec, uintptr_t executeVerb, bool waki
         return run(device, node, command, data, &response, true) == kIOReturnSuccess;
     };
     unsigned sense, originalIndex, before, reset, after, response;
-    if (!verb(0x21, 0xf09, 0, sense)) return;
-    codec->setProperty("SimpleHDAHeadphonePinSense", sense, 32);
-    if (!(sense & 0x80000000)) {
-        codec->setProperty("SimpleHDAHeadphoneJackStatus", "unplugged");
-        return;
-    }
+    // The latch may report "unplugged" before initialization even with a plug
+    // seated. Record the observation without using it to suppress the reset.
+    if (verb(0x21, 0xf09, 0, sense)) codec->setProperty("SimpleHDAHeadphonePinSense", sense, 32);
 
     constexpr uint16_t processingNode = 0x20;
     // IOHDACodecDevice takes 4-bit verbs unshifted when the payload is 16-bit.
     constexpr uint16_t setIndex = 0x5, getIndex = 0xd;
     constexpr uint16_t writeCoefficient = 0x4, readCoefficient = 0xc;
-    constexpr uint16_t resetDetect = 0x8000;
+    constexpr unsigned resetDetect = 0x8000;
 
     if (!verb(processingNode, getIndex, 0, originalIndex)) return;
     if (!verb(processingNode, setIndex, 0x46, response) ||
         !verb(processingNode, readCoefficient, 0, before)) {
-        verb(processingNode, setIndex, originalIndex, response);
+        verb(processingNode, setIndex, static_cast<uint16_t>(originalIndex), response);
         return;
     }
     codec->setProperty("SimpleHDAHeadphoneDetectBefore", before, 32);
@@ -146,15 +144,16 @@ void refreshAcerHeadphoneJack(IOService *codec, uintptr_t executeVerb, bool waki
     bool pulsed = false;
     if (verb(processingNode, setIndex, 0x1b, response) &&
         verb(processingNode, readCoefficient, 0, reset)) {
-        pulsed = verb(processingNode, writeCoefficient, reset | resetDetect, response);
-        const bool cleared = verb(processingNode, writeCoefficient, reset & ~resetDetect, response);
+        pulsed = verb(processingNode, writeCoefficient, static_cast<uint16_t>(reset | resetDetect), response);
+        const bool cleared = verb(processingNode, writeCoefficient, static_cast<uint16_t>(reset & ~resetDetect), response);
         pulsed = pulsed && cleared;
     }
     if (verb(processingNode, setIndex, 0x46, response) &&
         verb(processingNode, readCoefficient, 0, after)) {
         codec->setProperty("SimpleHDAHeadphoneDetectAfter", after, 32);
     }
-    const bool restoredIndex = verb(processingNode, setIndex, originalIndex, response);
+    const bool restoredIndex = verb(processingNode, setIndex, static_cast<uint16_t>(originalIndex), response);
+    if (verb(0x21, 0xf09, 0, sense)) codec->setProperty("SimpleHDAHeadphonePinSenseAfter", sense, 32);
     codec->setProperty("SimpleHDAHeadphoneJackStatus", pulsed && restoredIndex ? "reset-sent" : "reset-error");
 }
 
