@@ -19,7 +19,7 @@ patterns = {
     'VoodooHDA': ['/tranc/*', '!/tranc/IOAudioFamily/', '!/tranc/*.xcodeproj/', '/LICENSE'],
     'Lilu': ['/Lilu/Headers/', '/Lilu/Library/plugin_start.cpp', '/capstone/include/',
              '/hde/hde32.h', '/hde/hde64.h', '/LICENSE.txt'],
-    'MacKernelSDK': ['/Headers/', '/Library/universal/', '/Library/x86_64/', '/LICENSE'],
+    'MacKernelSDK': ['/Headers/', '/Library/universal/', '/Library/x86_64/', '/LICENSE.txt'],
     'xnu': ['/libkern/kxld/', '/libkern/libkern/kxld.h', '/libkern/libkern/kxld_types.h',
             '/libkern/libkern/prelink.h', '/APPLE_LICENSE'],
 }

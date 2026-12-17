@@ -124,7 +124,7 @@ if args.configuration:
     require(len(alc['resources']) == 1408, 'Expected 1406 upstream mappings plus two RC4 mappings')
     require({'directory': 'ALC256', 'codec': CODEC & 0xffff, 'vendor': 'Realtek'} in alc['codecs'],
             'Missing ALC256 profile')
-    verify_overlay(OVERLAY)
+    acer_pin = verify_overlay(OVERLAY)
     rc4_resources = {}
     for source, kind in ((LAYOUT, 'Layouts'), (PLATFORMS, 'Platforms')):
         name = source.name + '.zlib'
@@ -155,6 +155,10 @@ if args.configuration:
     require(direct['commit'] == versions['VoodooHDA']['commit'], 'Incorrect VoodooHDA revision')
     require(direct['pin_source_sha256'] == alc['pin_configurations_sha256'], 'Backends use different pin databases')
     require(direct['pin_entries'] == len({(p['CodecID'] & 0xffffffff, p['LayoutID']) for p in pins}), 'Incomplete direct pin database')
+    direct_entry = direct['acer_pin_entry']
+    require(direct_entry[:2] == [CODEC, 58] and struct.pack('<II6H', *direct_entry) in vd_data
+            and direct_entry[-1] == len(acer_pin['WakeConfigData']) // 4,
+            'Missing compiled VoodooHDA ALC256 Layout 58 pin entry')
     require(not (bundle / 'Contents/PlugIns').exists(), 'Backends must be selected by the runtime loader')
     subprocess.run(['plutil', '-lint', str(bundle / 'Contents/Info.plist')], check=True)
     subprocess.run(['plutil', '-lint', str(vd / 'Info.plist')], check=True)

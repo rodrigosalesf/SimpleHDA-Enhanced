@@ -46,14 +46,14 @@ for configuration in ('Debug', 'Release'):
     (stage / 'OpenCore-Kernel-Add.plist').write_bytes(plistlib.dumps({'Kernel': {'Add': [entry]}}))
     licenses = stage / 'Licenses'
     licenses.mkdir()
-    for dependency in ('Lilu', 'xnu', 'AppleALC', 'VoodooHDA'):
+    for dependency in ('Lilu', 'xnu', 'AppleALC', 'VoodooHDA', 'MacKernelSDK'):
         for filename in ('LICENSE.txt', 'LICENSE', 'APPLE_LICENSE'):
             source = root / 'Vendor' / dependency / filename
             if source.is_file():
                 shutil.copy2(source, licenses / f'{dependency}-{filename}')
     shutil.copy2(root / 'Vendor/VoodooHDA/tranc/License.h', licenses / 'VoodooHDA-ThirdParty-License.h')
     shutil.copy2(root / 'Layout58/reference/LICENSE.txt', licenses / 'Layout58-LICENSE.txt')
-    shutil.copy2(root / 'Vendor/MacKernelSDK/LICENSE', licenses / 'MacKernelSDK-LICENSE')
+    shutil.copytree(root / 'Layout58', stage / 'Layout58', ignore=shutil.ignore_patterns('__pycache__'))
     files = sorted(p for p in stage.rglob('*') if p.is_file())
     hashes = {p.relative_to(stage).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     (stage / 'SHA256.json').write_text(json.dumps(hashes, ensure_ascii=False, indent=2) + '\n')

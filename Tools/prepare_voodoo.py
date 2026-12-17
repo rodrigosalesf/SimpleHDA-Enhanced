@@ -14,7 +14,7 @@ import plistlib
 import re
 import subprocess
 
-from layout58 import PINS, pin_defaults as read_pin_defaults, resource
+from layout58 import CODEC, PINS, pin_defaults as read_pin_defaults, resource
 
 root = Path(__file__).resolve().parents[1]
 vendor = root / 'Vendor/VoodooHDA/tranc'
@@ -178,9 +178,10 @@ for typ, name, values in [('ALCPinConfig', 'gALCPinConfigs', pin_values), ('UInt
 lookup = (vendor / 'AppleALCPinConfigs.cpp').read_text().split('const ALCConfigEntry* alcLookupPinConfig', 1)[1]
 pin_code.append('const ALCConfigEntry* alcLookupPinConfig' + lookup)
 write(output / 'AppleALCPinConfigs.cpp', '\n'.join(pin_code))
+acer_pin_entry, = [entry for entry in pin_entries if entry[:2] == [CODEC, 58]]
 write(output / 'Manifest.json', json.dumps({'commit': json.loads((root / 'VendorVersions.json').read_text())['VoodooHDA']['commit'],
       'pin_source_sha256': hashlib.sha256(pin_source.read_bytes()).hexdigest(), 'pin_entries': len(pin_entries),
-      'pins': len(pin_values), 'extra_verbs': len(extra_verbs), 'wake_verbs': len(wake_verbs)}, sort_keys=True, indent=2) + '\n')
+      'acer_pin_entry': acer_pin_entry, 'pins': len(pin_values), 'extra_verbs': len(extra_verbs), 'wake_verbs': len(wake_verbs)}, sort_keys=True, indent=2) + '\n')
 
 write(output / 'SHDAVoodooLog.hpp', header('SHDAVoodooLog.hpp') + '''#pragma once
 #include <IOKit/IOLib.h>
