@@ -112,6 +112,13 @@ for source in sorted((vendor / 'Resources').glob('*/Info.plist')):
                                            'max_kernel': item.get('MaxKernel', 0), 'size': len(compressed),
                                            'sha256': hashlib.sha256(compressed).hexdigest()})
 
+# Reuse the same verified ALC256 data in the embedded AppleHDA resource queue.
+direct = header("Acer66.hpp")
+for key, filename in (("Layout", "layout66.xml.zlib"), ("Platform", "Platforms66.xml.zlib")):
+    blob = (output / "Resources/ALC256" / filename).read_bytes()
+    direct += f"static const uint8_t acer{key}[] = {{" + ",".join(map(str, blob)) + "};\n"
+write(output / "Acer66.hpp", direct)
+
 converter = (vendor / 'ResourceConverter/main.mm').read_text()
 converter = replace(converter, 'for (NSString *kextName in kexts)', 'for (NSString *kextName in [[kexts allKeys] sortedArrayUsingSelector:@selector(compare:)])')
 converter = replace(converter, 'for (NSString *dictKey in vendors)', 'for (NSString *dictKey in [[vendors allKeys] sortedArrayUsingSelector:@selector(compare:)])')
@@ -193,6 +200,21 @@ code = replace(code, '\t\tif (suitable)\n\t\t\ti++;', '''        if (suitable) {
             i++;''')
 code = replace(code, '\t\t\t\t\tresult = kOSReturnSuccess;',
                '\t\t\t\t\tresult = kOSReturnSuccess;\n\t\t\t\t\tshda::recordALCResource(controllers[codecs[i]->controller]->detect, type == Resource::Layout, fi.layout);')
+# Keep native assertion messages available during the layout 66 test.
+code = replace(code, '// patch AppleHDA to remove redundant logs\n\t\tif (!ADDPR(debugEnabled))\n\t\t\teraseRedundantLogs(patcher, kextIndex);',
+               'uint32_t diagnosticLayout = 0;\n\t\tif (!ADDPR(debugEnabled) && !(shda::layoutOverride(diagnosticLayout) && diagnosticLayout == 66))\n\t\t\teraseRedundantLogs(patcher, kextIndex);')
+# AppleHDA passes the requesting AppleHDADriver instance in the callback
+# context. The digital subclass must retain its native resource.
+for resource_kind in ('Layout', 'Platform'):
+    call = f'callbackAlc->updateResource(Resource::{resource_kind}, result, resourceData, resourceDataLength);'
+    code = replace(code, call, f'''uint32_t requestedLayout = 0;
+	auto driver = static_cast<OSObject *>(context);
+	const bool displayAudio = driver && driver->metaCast("AppleHDAHDMI_DPDriver");
+	const bool useNative = displayAudio && shda::layoutOverride(requestedLayout) && requestedLayout == 66;
+	if (!useNative)
+		{call}
+	else
+		IOLog("SimpleHDA: preserved native display audio {resource_kind.lower()} resource (status %d, %u bytes)\\n", result, resourceDataLength);''')
 code = replace(code, 'if (!enableHdaVerbs) {',
                'if (!enableHdaVerbs && !shda::acerHeadphoneResetRequested()) {')
 power_start = code.index('IOReturn AlcEnabler::performPowerChange(')

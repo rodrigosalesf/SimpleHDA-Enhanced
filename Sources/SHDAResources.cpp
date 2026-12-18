@@ -9,8 +9,33 @@
 #include "SHDAPayload.hpp"
 #include <IOKit/IOLib.h>
 #include <kern/thread_call.h>
+#include <IOKit/IOService.h>
+#include <libkern/c++/OSNumber.h>
+#include "Acer66.hpp"
 
 namespace {
+const shda::Resource analogLayout {"layout7.xml.zlib", acerLayout, sizeof(acerLayout)};
+const shda::Resource analogPlatform {"Platforms.xml.zlib", acerPlatform, sizeof(acerPlatform)};
+
+// Both callbacks in embedded AppleHDA 600.2 receive the requesting driver.
+// Select by its physical codec, independently of which driver started first.
+const shda::Resource *selectAnalog(const shda::Resource *res, void *ctx) {
+    uint32_t layout = 0;
+    if (!res || !ctx || !shda::embeddedALCEnabled() || !shda::layoutOverride(layout) || layout != 66) return res;
+    const bool platform = !strcmp(res->name, analogPlatform.name);
+    if (!platform && strcmp(res->name, analogLayout.name)) return res;
+    auto driver = OSDynamicCast(IOService, static_cast<OSObject *>(ctx));
+    if (!driver || !driver->metaCast("AppleHDADriver") || driver->metaCast("AppleHDAHDMI_DPDriver")) return res;
+    auto node = driver;
+    for (unsigned i = 0; node && i < 6; ++i, node = node->getProvider()) {
+        auto id = OSDynamicCast(OSNumber, node->getProperty("IOHDACodecVendorID"));
+        if (!id) continue;
+        if (id->unsigned32BitValue() != 0x10ec0256) return res;
+        driver->setProperty(platform ? "SimpleHDAPlatformQueued" : "SimpleHDALayoutQueued", 66, 32);
+        return platform ? &analogPlatform : &analogLayout;
+    }
+    return res;
+}
 struct Request {
     OSKextRequestTag tag;
     OSKextRequestResourceCallback callback;
@@ -31,6 +56,9 @@ void deliver(thread_call_param_t, thread_call_param_t) {
         }
         if (!next.callback) break;
         if (runtime.canDeliver(next.owner)) {
+            if (next.resource == &analogLayout || next.resource == &analogPlatform)
+                IORegistryEntry::getRegistryRoot()->setProperty(next.resource == &analogLayout ?
+                    "SimpleHDALayoutDelivered" : "SimpleHDAPlatformDelivered", next.resource->size, 32);
             next.callback(next.tag, next.resource ? kOSReturnSuccess : kOSKextReturnNotFound,
                 next.resource ? next.resource->data : nullptr, next.resource ? next.resource->size : 0, next.context);
         }
@@ -53,6 +81,7 @@ OSReturn requestResource(const char *id, const char *name, OSKextRequestResource
     if (!name || !cb || !worker) return kOSKextReturnInvalidArgument;
     const Resource *res = nullptr;
     for (size_t i = 0; i < resourceCount; ++i) if (!strcmp(resources[i].name, name)) { res = resources + i; break; }
+    res = selectAnalog(res, ctx);
     IORecursiveLockLock(runtime.lock);
     for (auto &r : pending) {
         if (r.callback) continue;

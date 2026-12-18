@@ -9,6 +9,8 @@
 
 # SimpleHDA
 
+[Acer A515-57 · ALC256 layout 66 + HDMI · 1.0.3 RC6 Acer 1](ACER66.md)
+
 **macOS Tahoe 及以上的 HDA 音频驱动**
 
 ![Version](https://img.shields.io/badge/version-1.0.3--RC6-2563eb)
